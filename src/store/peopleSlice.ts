@@ -42,9 +42,9 @@ export interface AddEmployeeInput {
 }
 
 export interface PeopleSlice {
-  addEmployee: (input: AddEmployeeInput) => { ok: boolean; id?: string; message?: string };
+  addEmployee: (input: AddEmployeeInput) => Promise<{ ok: boolean; id?: string; message?: string; pin?: string }>;
   updateEmployee: (id: string, patch: Partial<Employee>) => void;
-  bulkAddEmployees: (rows: AddEmployeeInput[]) => number;
+  bulkAddEmployees: (rows: AddEmployeeInput[]) => Promise<number>;
   requestProfileUpdate: (employeeId: string, nonSensitive: Partial<Employee>, sensitive: Record<string, string>) => void;
   reviewProfileRequest: (id: string, decision: 'Approved' | 'Rejected') => void;
   uploadDocument: (input: { employeeId: string; name: string; category: DocumentFile['category']; fileName: string; sizeKb?: number; expiryDate?: string; confidential?: boolean }) => void;
@@ -115,7 +115,7 @@ function addAudit(s: AppStore, action: Parameters<typeof makeAudit>[1], entity: 
 }
 
 export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (set, get) => ({
-  addEmployee: (input) => {
+  addEmployee: async (input) => {
     const state = get();
     const actor = actorOf(state);
     if (!['super_admin', 'hr_admin'].includes(actor.actorRole)) return { ok: false, message: 'Only HR Admin or Super Admin can add employees.' };
@@ -136,10 +136,15 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
       education: [], certifications: [], skills: input.skills || [], customFields: {}, avatarHue: (idx * 43 + 18) % 360, isManager: false,
     };
     let newAccount: UserAccount | null = null;
+    let oneTimePin: string | undefined;
     if (input.role && input.role !== 'none') {
+      oneTimePin = String(Math.floor(1000 + Math.random() * 9000));
+      const salt = makeSalt();
+      const pinHash = await hashPin(oneTimePin, salt);
       newAccount = {
         id: `USR-${String(state.accounts.length + 1).padStart(3, '0')}`, employeeId: id, role: input.role, loginId: base.email, failedAttempts: 0,
         mfaEnabled: input.role === 'hr_admin' || input.role === 'super_admin', active: true,
+        pinHash, pinSalt: salt,
         notificationPrefs: { email: true, push: true, inApp: true, digest: false },
       };
     }
@@ -148,8 +153,7 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
       accounts: newAccount ? [...s.accounts, newAccount] : s.accounts,
       auditLog: addAudit(s, 'create', 'Employee', `Added employee ${fullName(base)} (${id}) — ${base.designation}`, { entityId: id }),
     }));
-    if (newAccount) void get().ensureSecuritySeeded();
-    return { ok: true, id };
+    return { ok: true, id, pin: oneTimePin };
   },
 
   updateEmployee: (id, patch) => {
@@ -164,10 +168,10 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
     });
   },
 
-  bulkAddEmployees: (rows) => {
+  bulkAddEmployees: async (rows) => {
     let count = 0;
     for (const row of rows) {
-      const res = get().addEmployee(row);
+      const res = await get().addEmployee(row);
       if (res.ok) count++;
     }
     return count;
