@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { AppStore } from './types';
 import type { AuthResult, Employee, RecoveryTicket, Session, UserAccount } from '../types';
 import { fullName, uid } from '../lib/utils';
+import { isFirebaseConfigured, firebaseSignIn, firebaseSignUp, firebaseSignOut, getFirebaseUserProfile } from '../lib/firebaseAuth';
 import {
   STORE_KEY,
   actorOf,
@@ -47,9 +48,96 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
     const email = input.email.trim().toLowerCase();
     if (!firstName || !lastName) return { ok: false, message: 'Enter your first and last name.' };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: 'Enter a valid work email address.' };
-    if (!/^\d{4}$/.test(input.pin)) return { ok: false, message: 'PIN must be exactly 4 digits.' };
-    if (input.pin !== input.confirmPin) return { ok: false, message: 'The two PINs do not match.' };
-    if (['1234', '0000', '1111', '1982'].includes(input.pin)) return { ok: false, message: 'This PIN is too easy to guess. Choose a less common 4-digit PIN.' };
+    if (isFirebaseConfigured()) {
+      if (input.pin.length < 6) return { ok: false, message: 'Password must be at least 6 characters.' };
+      if (input.pin !== input.confirmPin) return { ok: false, message: 'The two passwords do not match.' };
+    } else {
+      if (!/^\d{4}$/.test(input.pin)) return { ok: false, message: 'PIN must be exactly 4 digits.' };
+      if (input.pin !== input.confirmPin) return { ok: false, message: 'The two PINs do not match.' };
+      if (['1234', '0000', '1111', '1982'].includes(input.pin)) return { ok: false, message: 'This PIN is too easy to guess. Choose a less common 4-digit PIN.' };
+    }
+
+    // Firebase path: create a real auth user + profile in Firestore, then mirror locally.
+    if (isFirebaseConfigured()) {
+      try {
+        const profile = await firebaseSignUp(email, input.pin, {
+          role: 'super_admin',
+          firstName,
+          lastName,
+        });
+        const employeeId = 'EMP-0001';
+        const now = Date.now();
+        const admin: Employee = {
+          id: employeeId,
+          firstName,
+          lastName,
+          email,
+          personalEmail: email,
+          phone: '',
+          gender: 'Other',
+          dob: '',
+          bloodGroup: '',
+          maritalStatus: '',
+          nationality: 'Indian',
+          status: 'Active',
+          departmentId: state.departments[0]?.id || 'DEPT-EXEC',
+          designation: 'HR Administrator',
+          grade: 'M4',
+          locationId: state.locations[0]?.id || 'LOC-BLR',
+          legalEntityId: state.legalEntities[0]?.id || 'LE-IN',
+          costCenterId: state.departments[0]?.costCenter || 'CC-EXEC',
+          managerId: null,
+          employmentType: 'Full-time',
+          workMode: 'Office',
+          shiftId: 'SHIFT-GEN',
+          joinDate: new Date(now).toISOString().slice(0, 10),
+          ctcAnnual: 0,
+          address: '',
+          city: state.locations[0]?.city || '',
+          state: '',
+          pincode: '',
+          emergencyName: '',
+          emergencyRelation: '',
+          emergencyPhone: '',
+          bankName: '',
+          bankAccount: '',
+          bankIfsc: '',
+          pan: '',
+          uan: '',
+          education: [],
+          certifications: [],
+          skills: [],
+          customFields: {},
+          avatarHue: 222,
+          isManager: true,
+        };
+        const account: UserAccount = {
+          id: profile.uid,
+          employeeId,
+          role: 'super_admin',
+          loginId: email,
+          firebaseUid: profile.uid,
+          failedAttempts: 0,
+          mfaEnabled: false,
+          active: true,
+          lastLoginAt: new Date(now).toISOString(),
+          notificationPrefs: { email: true, push: true, inApp: true, digest: false },
+        };
+        const session: Session = { accountId: account.id, loginAt: now, lastActivity: now, locked: false };
+        set((s) => ({
+          employees: [admin],
+          accounts: [account],
+          session,
+          mfaChallenge: null,
+          recoveryState: null,
+          settings: input.companyName?.trim() ? { ...s.settings, companyName: input.companyName.trim() } : s.settings,
+          auditLog: [makeAudit(s, 'create', 'Setup', `First-run setup completed (Firebase). Created the first administrator account for ${firstName} ${lastName} (${email}).`, { entityId: employeeId }), ...s.auditLog],
+        }));
+        return { ok: true };
+      } catch (e: any) {
+        return { ok: false, message: e?.message || 'Firebase setup failed.' };
+      }
+    }
 
     const now = Date.now();
     const employeeId = 'EMP-0001';
@@ -142,6 +230,38 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
   },
 
   login: async (identifier, pin) => {
+    if (isFirebaseConfigured()) {
+      try {
+        const profile = await firebaseSignIn(identifier.trim(), pin);
+        const state = get();
+        let account = state.accounts.find((a) => a.firebaseUid === profile.uid || a.id === profile.uid);
+        if (!account) {
+          // Mirror the Firebase user locally so the rest of the app can resolve role/employee.
+          account = {
+            id: profile.uid,
+            employeeId: profile.employeeId || 'EMP-0001',
+            role: (profile.role as any) || 'employee',
+            loginId: profile.email,
+            firebaseUid: profile.uid,
+            failedAttempts: 0,
+            mfaEnabled: false,
+            active: true,
+            lastLoginAt: new Date().toISOString(),
+            notificationPrefs: { email: true, push: true, inApp: true, digest: false },
+          };
+          set((s) => ({ accounts: [...s.accounts, account!] }));
+        }
+        const now = Date.now();
+        set((s) => ({
+          session: { accountId: account!.id, loginAt: now, lastActivity: now, locked: false },
+          mfaChallenge: null,
+          accounts: s.accounts.map((a) => (a.id === account!.id ? { ...a, lastLoginAt: new Date(now).toISOString() } : a)),
+        }));
+        return { ok: true };
+      } catch (e: any) {
+        return { ok: false, message: e?.message || 'Sign-in failed. Please check your email and password.' };
+      }
+    }
     await get().ensureSecuritySeeded();
     const state = get();
     const needle = identifier.trim().toLowerCase();
@@ -296,6 +416,7 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
   },
 
   logout: () => {
+    if (isFirebaseConfigured()) void firebaseSignOut();
     const state = get();
     const audit = state.session
       ? makeAudit(state, 'logout', 'Session', 'Signed out')

@@ -5,6 +5,7 @@ import {
   RefreshCw, ShieldCheck, Sparkles, UserRound, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { useAppStore } from '../store';
+import { isFirebaseConfigured } from '../lib/firebase';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../lib/permissions';
 import type { Role } from '../types';
 import { BrandMark } from '../components/layout';
@@ -33,6 +34,7 @@ export default function Login() {
   const verifyRecoveryOtp = useAppStore((s) => s.verifyRecoveryOtp);
   const resetPin = useAppStore((s) => s.resetPin);
   const recoveryTickets = useAppStore((s) => s.recoveryTickets);
+  const useFirebase = isFirebaseConfigured();
 
   const [mode, setMode] = useState<Mode>('login');
   const [identifier, setIdentifier] = useState('');
@@ -61,9 +63,16 @@ export default function Login() {
       setError('Enter your Employee ID or registered email.');
       return;
     }
-    if (!/^\d{4}$/.test(p)) {
-      setError('Enter your 4-digit PIN.');
-      return;
+    if (useFirebase) {
+      if (p.length < 6) {
+        setError('Enter your password (at least 6 characters).');
+        return;
+      }
+    } else {
+      if (!/^\d{4}$/.test(p)) {
+        setError('Enter your 4-digit PIN.');
+        return;
+      }
     }
     setBusy(true);
     const res = await login(id.trim(), p);
@@ -336,7 +345,7 @@ export default function Login() {
                 </div>
                 <div>
                   <div className="flex items-center justify-between">
-                    <label htmlFor="login-pin" className="field-label">4-digit PIN</label>
+                    <label htmlFor="login-pin" className="field-label">{useFirebase ? 'Password' : '4-digit PIN'}</label>
                     <button type="button" onClick={() => { setMode('forgot'); setError(''); setInfo(''); }} className="mb-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline">
                       Forgot PIN?
                     </button>
@@ -345,11 +354,11 @@ export default function Login() {
                     <Input
                       id="login-pin"
                       type={showPin ? 'text' : 'password'}
-                      inputMode="numeric"
-                      maxLength={4}
+                      inputMode={useFirebase ? 'text' : 'numeric'}
+                      maxLength={useFirebase ? undefined : 4}
                       value={pin}
-                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="••••"
+                      onChange={(e) => setPin(useFirebase ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder={useFirebase ? 'Your password' : '••••'}
                       autoComplete="current-password"
                       className="h-11 pr-11 text-base tracking-[0.3em]"
                     />
