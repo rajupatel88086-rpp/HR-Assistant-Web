@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, CheckCircle2, CreditCard, Globe2, KeyRound, Lock, Mail, Plus, RefreshCcw, RotateCcw, Save, Settings2, ShieldCheck, Trash2, Users, Workflow, Webhook } from 'lucide-react';
+import { Building2, CheckCircle2, CreditCard, Globe2, KeyRound, Lock, Mail, Plus, Save, Settings2, ShieldCheck, Trash2, Users, Workflow, Webhook } from 'lucide-react';
 import { useAppStore } from '../store';
 import type { AppSettings, EmailTemplate, Role, WorkflowDef } from '../types';
 import { Badge, Button, Card, EmptyState, Field, InfoBanner, Input, Modal, PageHeader, SearchInput, Select, StatCard, Tabs, Textarea, Toggle, toast } from '../components/ui';
@@ -8,7 +8,7 @@ import { fmtDate, fullName, todayISO, uid } from '../lib/utils';
 
 const TABS = [
   { id: 'company', label: 'Company profile' }, { id: 'workflows', label: 'Workflows' }, { id: 'email', label: 'Email templates' }, { id: 'roles', label: 'Roles & access' },
-  { id: 'integrations', label: 'Integrations' }, { id: 'security', label: 'Security' }, { id: 'api', label: 'API & webhooks' }, { id: 'sandbox', label: 'Demo sandbox' },
+  { id: 'integrations', label: 'Integrations' }, { id: 'security', label: 'Security' },   { id: 'api', label: 'API & webhooks' },
 ];
 
 export default function Admin() {
@@ -27,7 +27,6 @@ export default function Admin() {
   const [tplEdit, setTplEdit] = useState<EmailTemplate | null>(null);
   const [whOpen, setWhOpen] = useState(false);
   const [whForm, setWhForm] = useState({ label: '', url: '', events: 'employee.created, employee.updated, payroll.locked' });
-  const [resetOpen, setResetOpen] = useState(false);
   const [accountSearch, setAccountSearch] = useState('');
   const [ticketBusy, setTicketBusy] = useState<string | null>(null);
 
@@ -54,7 +53,7 @@ export default function Admin() {
 
   return (
     <div>
-      <PageHeader eyebrow="Administration" title="Administration" subtitle="Company profile, approval workflows, email templates, role-based access, integrations, security controls, API webhooks and the demo sandbox."
+      <PageHeader eyebrow="Administration" title="Administration" subtitle="Company profile, approval workflows, email templates, role-based access, integrations, security controls, and API webhooks."
         actions={!isAdmin ? <Badge tone="info">Limited admin access · {ROLE_LABELS[role]}</Badge> : <Badge tone="success"><ShieldCheck className="h-3 w-3" /> Signed in as {ROLE_LABELS[role]}</Badge>} />
 
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,7 +147,7 @@ export default function Admin() {
             <div className="overflow-x-auto"><table className="table-base min-w-[920px]"><thead><tr><th>User</th><th>Login ID</th><th>Role</th><th>MFA</th><th>Status</th><th>Last sign-in</th><th className="text-right">Admin actions</th></tr></thead><tbody>
               {shownAccounts.map((a) => { const e = employees.find((x) => x.id === a.employeeId); const locked = !!a.lockedUntil && a.lockedUntil > Date.now(); return (
                 <tr key={a.id}><td><p className="text-xs font-semibold text-ink-800">{e ? fullName(e) : a.employeeId}</p><p className="text-[10px] text-ink-500">{a.employeeId}</p></td><td className="text-xs text-ink-600">{a.loginId}</td><td>{isAdmin && a.id !== me?.id ? <Select value={a.role} onChange={(e2) => { store.updateAccountRole(a.id, e2.target.value as Role); toast(`Role updated to ${ROLE_LABELS[e2.target.value as Role]}.`, 'success'); }} className="h-8 w-auto min-w-[130px] py-0 text-xs">{(Object.keys(ROLE_LABELS) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select> : <Badge tone="brand">{ROLE_LABELS[a.role]}</Badge>}</td><td><Badge tone={a.mfaEnabled ? 'success' : 'neutral'}>{a.mfaEnabled ? 'Required' : 'Optional'}</Badge></td><td><Badge tone={!a.active ? 'neutral' : locked || a.recoveryLocked ? 'danger' : 'success'}>{!a.active ? 'Disabled' : locked ? `Locked until ${new Date(a.lockedUntil!).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : a.recoveryLocked ? 'Recovery locked' : 'Active'}</Badge></td><td className="text-xs text-ink-500">{a.lastLoginAt ? fmtDate(a.lastLoginAt) : 'Never'}</td>
-                  <td className="text-right">{isAdmin ? <div className="flex flex-wrap justify-end gap-1">{locked && <Button size="xs" onClick={() => { store.unlockAccount(a.id); toast('Login lock cleared.', 'success'); }}>Unlock</Button>}{a.id !== me?.id && <Button size="xs" variant="secondary" onClick={() => { store.toggleAccountActive(a.id); toast(a.active ? 'Account disabled.' : 'Account enabled.', 'info'); }}>{a.active ? 'Disable' : 'Enable'}</Button>}{a.id !== me?.id && <Button size="xs" variant="secondary" icon={KeyRound} onClick={async () => { await store.resetAccountPin(a.id); toast(`PIN reset for ${a.loginId}. New PIN is the demo PIN 1982; the user must change it at next sign-in (demo).`, 'success'); }}>Reset PIN</Button>}</div> : <span className="text-[11px] text-ink-400">Admin only</span>}</td></tr>
+                  <td className="text-right">{isAdmin ? <div className="flex flex-wrap justify-end gap-1">{locked && <Button size="xs" onClick={() => { store.unlockAccount(a.id); toast('Login lock cleared.', 'success'); }}>Unlock</Button>}{a.id !== me?.id && <Button size="xs" variant="secondary" onClick={() => { store.toggleAccountActive(a.id); toast(a.active ? 'Account disabled.' : 'Account enabled.', 'info'); }}>{a.active ? 'Disable' : 'Enable'}</Button>}{a.id !== me?.id && <Button size="xs" variant="secondary" icon={KeyRound} onClick={async () => { const res = await store.resetAccountPin(a.id); if (res.ok && res.pin) toast(`PIN reset for ${a.loginId}. One-time PIN: ${res.pin}. Share it securely; it will not be shown again.`, 'success'); else toast(res.message || 'Could not reset PIN.', 'error'); }}>Reset PIN</Button>}</div> : <span className="text-[11px] text-ink-400">Admin only</span>}</td></tr>
               ); })}
             </tbody></table></div>
           </Card>
@@ -182,7 +181,7 @@ export default function Admin() {
             <StatCard label="Session inactivity lock" value={`${settings.sessionTimeoutMinutes} min`} icon={Lock} hint="Configurable in company rules" tone="purple" />
           </div>
           <Card className="overflow-hidden">
-            <div className="border-b border-ink-100 p-4"><h3 className="text-sm font-bold text-ink-900">Forgot-PIN recovery queue</h3><p className="text-[11px] text-ink-500">After 3 failed OTP attempts, the account is recovery-locked and a ticket is raised. HR Admin verifies identity and approves. <b>Demo shortcut:</b> there is no real identity check — approving here simulates an in-person verification.</p></div>
+            <div className="border-b border-ink-100 p-4"><h3 className="text-sm font-bold text-ink-900">Forgot-PIN recovery queue</h3><p className="text-[11px] text-ink-500">After 3 failed OTP attempts, the account is recovery-locked and a ticket is raised. HR Admin verifies identity and approves. </p></div>
             {!recoveryTickets.length ? <EmptyState icon={Lock} title="No PIN recovery requests" description="Recovery tickets appear here when an employee fails OTP verification 3 times." /> : (
               <div className="divide-y divide-ink-100">{recoveryTickets.map((t) => { const a = accounts.find((x) => x.id === t.accountId); const e = employees.find((x) => x.id === a?.employeeId); return (
                 <div key={t.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-ink-800">{t.id} · {e ? fullName(e) : t.accountId} <span className="font-normal text-ink-500">({a?.loginId} · {a ? ROLE_LABELS[a.role] : ''})</span></p><p className="mt-0.5 text-[11px] text-ink-500">Requested {new Date(t.createdAt).toLocaleString('en-IN')} {t.resolvedBy ? `· ${t.status} by ${t.resolvedBy}` : ''}</p></div><div className="flex flex-wrap items-center gap-2"><Badge tone={t.status === 'Pending HR Approval' ? 'warning' : t.status === 'Approved' ? 'success' : 'danger'}>{t.status}</Badge>{t.status === 'Pending HR Approval' && isAdmin && <><Button size="xs" icon={CheckCircle2} loading={ticketBusy === t.id} onClick={async () => { setTicketBusy(t.id); await store.resolveRecoveryTicket(t.id, 'Approved'); setTicketBusy(null); toast('Recovery approved. The employee can now reset their PIN with a new OTP.', 'success'); }}>Approve recovery</Button><Button size="xs" variant="secondary" onClick={async () => { setTicketBusy(t.id); await store.resolveRecoveryTicket(t.id, 'Rejected'); setTicketBusy(null); toast('Recovery request rejected.', 'info'); }}>Reject</Button></>}</div></div>
@@ -223,26 +222,6 @@ export default function Admin() {
         </div>
       )}
 
-      {tab === 'sandbox' && (
-        <div className="space-y-5">
-          <Card className="p-5 sm:p-6">
-            <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><RotateCcw className="h-5 w-5" /></span><div><h3 className="font-display text-base font-bold text-ink-900">Demo sandbox</h3><p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-600">All NovaHR data lives in this browser's localStorage (<code className="rounded bg-ink-100 px-1">novahr-store-v2</code>) and is persisted across refreshes. Resetting clears all changes and restores the seeded demo company, including demo accounts with PIN 1982.</p></div></div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-ink-100 p-3.5"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Seed version</p><p className="mt-1 text-sm font-bold text-ink-900">v{store.seedVersion}</p></div>
-              <div className="rounded-xl border border-ink-100 p-3.5"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Initialised</p><p className="mt-1 text-sm font-bold text-ink-900">{fmtDate(store.initializedAt)}</p></div>
-              <div className="rounded-xl border border-ink-100 p-3.5"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Payroll runs stored</p><p className="mt-1 text-sm font-bold text-ink-900">{payrollRuns.length}</p></div>
-            </div>
-            <div className="mt-4"><Button variant="danger" icon={RefreshCcw} disabled={!isAdmin} onClick={() => setResetOpen(true)}>Reset demo data</Button>{!isAdmin && <p className="mt-2 text-[11px] text-ink-500">Only HR Admin and Super Admin can reset the demo workspace.</p>}</div>
-          </Card>
-          <Card className="p-5">
-            <h3 className="text-sm font-bold text-ink-900">What is real vs simulated</h3>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <div><p className="text-xs font-bold text-emerald-700">Working in this demo</p><ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-600"><li>• Full workflows: requests, approvals, payroll, hiring, onboarding, exits, performance, learning, helpdesk, compliance</li><li>• Role-based navigation and field-level restrictions, audit logging of every action</li><li>• PBKDF2 PIN hashing, lockouts, MFA step, OTP recovery, inactivity lock</li><li>• Real CSV/XLSX/PDF file generation in the browser</li><li>• Persistence in localStorage with refresh-safe sessions</li></ul></div>
-              <div><p className="text-xs font-bold text-amber-700">Simulated for the demo</p><ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-600"><li>• No server/database — data stays in this browser and is not shared between devices</li><li>• Emails, SMS, calendar invites, e-sign and OCR are simulated in-app</li><li>• OTPs are shown on screen instead of being sent</li><li>• SSO, biometric, job-board and accounting integrations are configuration toggles</li><li>• Nova AI answers from local data with rules — no external LLM call</li></ul></div>
-            </div>
-          </Card>
-        </div>
-      )}
 
       <Modal open={wfOpen} onClose={() => setWfOpen(false)} title="New approval workflow" description="A new workflow starts with a two-step chain: Manager review (24h SLA) → HR Admin approval (48h SLA)." size="md" footer={<><Button variant="secondary" onClick={() => setWfOpen(false)}>Cancel</Button><Button icon={Plus} onClick={saveWorkflow}>Create workflow</Button></>}>
         <div className="grid gap-4"><Field label="Workflow name" required><Input value={wfForm.name} onChange={(e) => setWfForm({ ...wfForm, name: e.target.value })} placeholder="e.g. Business travel approval" /></Field><Field label="Trigger event" required><Input value={wfForm.trigger} onChange={(e) => setWfForm({ ...wfForm, trigger: e.target.value })} placeholder="e.g. Travel request submitted" /></Field><Field label="Description"><Textarea className="min-h-[70px]" value={wfForm.description} onChange={(e) => setWfForm({ ...wfForm, description: e.target.value })} placeholder="When does this workflow run and what does it approve?" /></Field></div>
@@ -256,9 +235,6 @@ export default function Admin() {
         <div className="grid gap-4"><Field label="Label" required><Input value={whForm.label} onChange={(e) => setWhForm({ ...whForm, label: e.target.value })} placeholder="e.g. HRIS data warehouse" /></Field><Field label="Endpoint URL" required><Input value={whForm.url} onChange={(e) => setWhForm({ ...whForm, url: e.target.value })} placeholder="https://example.com/hooks/novahr" /></Field><Field label="Events (comma-separated)" required hint="e.g. employee.created, employee.updated, payroll.locked"><Input value={whForm.events} onChange={(e) => setWhForm({ ...whForm, events: e.target.value })} /></Field></div>
       </Modal>
 
-      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Reset all workspace data?" description="This clears every change made in this browser and signs you out. The initial workspace is restored on reload. This cannot be undone." size="md" footer={<><Button variant="secondary" onClick={() => setResetOpen(false)}>Cancel</Button><Button variant="danger" icon={RefreshCcw} onClick={() => { store.resetDemoData(); }}>Yes, reset data</Button></>}>
-        <InfoBanner tone="danger" title="You will lose all local changes">Requests, approvals, new employees, payroll runs, messages and preferences created in this browser will be deleted. Seeded accounts return with demo PIN 1982.</InfoBanner>
-      </Modal>
     </div>
   );
 }

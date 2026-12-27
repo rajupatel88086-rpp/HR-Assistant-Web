@@ -3,7 +3,6 @@ import type { AppStore } from './types';
 import type { AuthResult, Employee, RecoveryTicket, Session, UserAccount } from '../types';
 import { fullName, uid } from '../lib/utils';
 import {
-  DEMO_PIN,
   STORE_KEY,
   actorOf,
   generateOtp,
@@ -29,8 +28,7 @@ export interface AuthSlice {
   verifyRecoveryOtp: (otp: string) => Promise<AuthResult>;
   resetPin: (newPin: string) => Promise<AuthResult>;
   resolveRecoveryTicket: (ticketId: string, decision: 'Approved' | 'Rejected') => AuthResult;
-  approveRecoveryTicketDemo: (ticketId: string) => void;
-  resetDemoData: () => void;
+  resetWorkspaceData: () => void;
   setLanguage: (lang: 'en' | 'hi') => void;
   toggleSidebar: () => void;
   updateAccountPrefs: (accountId: string, prefs: UserAccount['notificationPrefs']) => void;
@@ -138,20 +136,9 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
   },
 
   ensureSecuritySeeded: async () => {
-    const state = get();
-    const pending = state.accounts.filter((a) => !a.pinHash || !a.pinSalt);
-    if (!pending.length) return;
-    const updated: UserAccount[] = [];
-    for (const acc of state.accounts) {
-      if (acc.pinHash && acc.pinSalt) {
-        updated.push(acc);
-        continue;
-      }
-      const salt = makeSalt();
-      const pinHash = await hashPin(DEMO_PIN, salt);
-      updated.push({ ...acc, pinHash, pinSalt: salt });
-    }
-    set({ accounts: updated });
+    // No-op: accounts are created with a hashed PIN by setup or by admin reset.
+    // Never fall back to a shared demo PIN.
+    return;
   },
 
   login: async (identifier, pin) => {
@@ -195,7 +182,7 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
       lockedUntil: account.lockedUntil && account.lockedUntil <= now ? undefined : account.lockedUntil,
     };
 
-    const valid = freshAccount.pinHash && freshAccount.pinSalt ? await verifyPin(pin, freshAccount.pinHash, freshAccount.pinSalt) : pin === DEMO_PIN;
+    const valid = freshAccount.pinHash && freshAccount.pinSalt ? await verifyPin(pin, freshAccount.pinHash, freshAccount.pinSalt) : false;
     if (!valid) {
       const attempts = freshAccount.failedAttempts + 1;
       const max = state.settings.maxLoginAttempts;
@@ -344,7 +331,7 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
       const mins = Math.ceil((account.lockedUntil - now) / 60000);
       return { ok: false, message: `Account is locked. Try again in ${mins} minute${mins === 1 ? '' : 's'}.` };
     }
-    const valid = account.pinHash && account.pinSalt ? await verifyPin(pin, account.pinHash, account.pinSalt) : pin === DEMO_PIN;
+    const valid = account.pinHash && account.pinSalt ? await verifyPin(pin, account.pinHash, account.pinSalt) : false;
     if (!valid) {
       const attempts = account.failedAttempts + 1;
       const max = state.settings.maxLoginAttempts;
@@ -497,18 +484,7 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
     return { ok: true, message: `Recovery request ${decision.toLowerCase()}.` };
   },
 
-  approveRecoveryTicketDemo: (ticketId) => {
-    const state = get();
-    const ticket = state.recoveryTickets.find((t) => t.id === ticketId);
-    if (!ticket) return;
-    set((s) => ({
-      recoveryTickets: s.recoveryTickets.map((t) => (t.id === ticketId ? { ...t, status: 'Approved', resolvedBy: 'Priya Sharma (HR Admin)', resolvedAt: Date.now() } : t)),
-      accounts: s.accounts.map((a) => (a.id === ticket.accountId ? { ...a, recoveryLocked: false, recoveryTicketId: undefined } : a)),
-      auditLog: [makeAudit(s, 'security', 'RecoveryRequest', `PIN recovery request ${ticketId} approved by HR Admin (demo approval)`, { entityId: ticketId }, { actorId: 'EMP-0003', actorName: 'Priya Sharma', actorRole: 'hr_admin' }), ...s.auditLog],
-    }));
-  },
-
-  resetDemoData: () => {
+  resetWorkspaceData: () => {
     try {
       localStorage.removeItem(STORE_KEY);
     } catch {

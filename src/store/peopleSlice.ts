@@ -17,7 +17,7 @@ import type {
   WorkflowDef,
 } from '../types';
 import { addDays, fullName, tenureYears, todayISO, uid } from '../lib/utils';
-import { DEMO_PIN, actorOf, hashPin, makeAudit, makeNotifications, makeSalt, accountForEmployee } from './helpers';
+import { actorOf, hashPin, makeAudit, makeNotifications, makeSalt, accountForEmployee } from './helpers';
 
 export interface AddEmployeeInput {
   firstName: string;
@@ -78,7 +78,7 @@ export interface PeopleSlice {
   updateAccountRole: (accountId: string, role: Role) => void;
   unlockAccount: (accountId: string) => void;
   toggleAccountActive: (accountId: string) => void;
-  resetAccountPin: (accountId: string) => Promise<void>;
+  resetAccountPin: (accountId: string) => Promise<{ ok: boolean; pin?: string; message?: string }>;
 }
 
 function nextEmployeeId(employees: Employee[]) {
@@ -627,11 +627,19 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
   },
 
   resetAccountPin: async (accountId) => {
+    const state = get();
+    const account = state.accounts.find((a) => a.id === accountId);
+    if (!account) return { ok: false, message: 'Account not found.' };
+    // Generate a one-time 4-digit PIN. The admin shares it with the user out of band;
+    // the user is forced to change it at next sign-in is not enforced here, so the
+    // audit log records that a reset happened.
+    const pin = String(Math.floor(1000 + Math.random() * 9000));
     const salt = makeSalt();
-    const pinHash = await hashPin(DEMO_PIN, salt);
+    const pinHash = await hashPin(pin, salt);
     set((s) => ({
       accounts: s.accounts.map((a) => (a.id === accountId ? { ...a, pinHash, pinSalt: salt, failedAttempts: 0, lockedUntil: undefined, recoveryLocked: false, recoveryTicketId: undefined } : a)),
-      auditLog: addAudit(s, 'security', 'UserAccount', `Reset PIN to the demo PIN for account ${accountId}`, { entityId: accountId }),
+      auditLog: addAudit(s, 'security', 'UserAccount', `Reset PIN for account ${accountId} (one-time PIN issued)`, { entityId: accountId }),
     }));
+    return { ok: true, pin };
   },
 });
