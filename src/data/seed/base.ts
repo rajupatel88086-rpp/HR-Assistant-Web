@@ -7,7 +7,6 @@ import type {
   Location,
   UserAccount,
 } from '../../types';
-import { empId } from './ctx';
 
 export const settings: AppSettings = {
   companyName: 'NovaOrbit Technologies',
@@ -39,16 +38,16 @@ export const settings: AppSettings = {
 };
 
 export const departments: Department[] = [
-  { id: 'DEPT-EXEC', name: 'Executive Office', headId: empId(0), costCenter: 'CC-EXEC', color: '#6366f1' },
-  { id: 'DEPT-ENG', name: 'Engineering', headId: empId(8), costCenter: 'CC-ENG', color: '#4f46e5' },
-  { id: 'DEPT-PROD', name: 'Product & Design', headId: empId(9), costCenter: 'CC-PROD', color: '#0ea5e9' },
-  { id: 'DEPT-PEOPLE', name: 'People & Culture', headId: empId(2), costCenter: 'CC-PPLC', color: '#ec4899' },
-  { id: 'DEPT-FIN', name: 'Finance & Legal', headId: empId(11), costCenter: 'CC-FIN', color: '#10b981' },
-  { id: 'DEPT-SALES', name: 'Sales', headId: empId(10), costCenter: 'CC-SALES', color: '#f59e0b' },
-  { id: 'DEPT-MKT', name: 'Marketing', headId: empId(44), costCenter: 'CC-MKT', color: '#f97316' },
-  { id: 'DEPT-CS', name: 'Customer Success', headId: empId(48), costCenter: 'CC-CS', color: '#14b8a6' },
-  { id: 'DEPT-IT', name: 'IT & Security', headId: empId(1), costCenter: 'CC-IT', color: '#64748b' },
-  { id: 'DEPT-OPS', name: 'Operations', headId: empId(52), costCenter: 'CC-OPS', color: '#8b5cf6' },
+  { id: 'DEPT-EXEC', name: 'Executive Office', headId: undefined, costCenter: 'CC-EXEC', color: '#6366f1' },
+  { id: 'DEPT-ENG', name: 'Engineering', headId: undefined, costCenter: 'CC-ENG', color: '#4f46e5' },
+  { id: 'DEPT-PROD', name: 'Product & Design', headId: undefined, costCenter: 'CC-PROD', color: '#0ea5e9' },
+  { id: 'DEPT-PEOPLE', name: 'People & Culture', headId: undefined, costCenter: 'CC-PPLC', color: '#ec4899' },
+  { id: 'DEPT-FIN', name: 'Finance & Legal', headId: undefined, costCenter: 'CC-FIN', color: '#10b981' },
+  { id: 'DEPT-SALES', name: 'Sales', headId: undefined, costCenter: 'CC-SALES', color: '#f59e0b' },
+  { id: 'DEPT-MKT', name: 'Marketing', headId: undefined, costCenter: 'CC-MKT', color: '#f97316' },
+  { id: 'DEPT-CS', name: 'Customer Success', headId: undefined, costCenter: 'CC-CS', color: '#14b8a6' },
+  { id: 'DEPT-IT', name: 'IT & Security', headId: undefined, costCenter: 'CC-IT', color: '#64748b' },
+  { id: 'DEPT-OPS', name: 'Operations', headId: undefined, costCenter: 'CC-OPS', color: '#8b5cf6' },
 ];
 
 export const locations: Location[] = [
@@ -66,16 +65,16 @@ export const legalEntities: LegalEntity[] = [
 ];
 
 export const costCenters: CostCenter[] = [
-  { id: 'CC-EXEC', code: 'CC-100', name: 'Executive Office', ownerId: empId(0), budget: 42000000 },
-  { id: 'CC-ENG', code: 'CC-200', name: 'Engineering', ownerId: empId(8), budget: 148000000 },
-  { id: 'CC-PROD', code: 'CC-210', name: 'Product & Design', ownerId: empId(9), budget: 52000000 },
-  { id: 'CC-PPLC', code: 'CC-220', name: 'People & Culture', ownerId: empId(2), budget: 24000000 },
-  { id: 'CC-FIN', code: 'CC-230', name: 'Finance & Legal', ownerId: empId(11), budget: 26000000 },
-  { id: 'CC-SALES', code: 'CC-240', name: 'Sales', ownerId: empId(10), budget: 64000000 },
-  { id: 'CC-MKT', code: 'CC-250', name: 'Marketing', ownerId: empId(44), budget: 28000000 },
-  { id: 'CC-CS', code: 'CC-260', name: 'Customer Success', ownerId: empId(48), budget: 30000000 },
-  { id: 'CC-IT', code: 'CC-270', name: 'IT & Security', ownerId: empId(1), budget: 18000000 },
-  { id: 'CC-OPS', code: 'CC-280', name: 'Operations', ownerId: empId(52), budget: 14000000 },
+  { id: 'CC-EXEC', code: 'CC-100', name: 'Executive Office', ownerId: undefined, budget: 42000000 },
+  { id: 'CC-ENG', code: 'CC-200', name: 'Engineering', ownerId: undefined, budget: 148000000 },
+  { id: 'CC-PROD', code: 'CC-210', name: 'Product & Design', ownerId: undefined, budget: 52000000 },
+  { id: 'CC-PPLC', code: 'CC-220', name: 'People & Culture', ownerId: undefined, budget: 24000000 },
+  { id: 'CC-FIN', code: 'CC-230', name: 'Finance & Legal', ownerId: undefined, budget: 26000000 },
+  { id: 'CC-SALES', code: 'CC-240', name: 'Sales', ownerId: undefined, budget: 64000000 },
+  { id: 'CC-MKT', code: 'CC-250', name: 'Marketing', ownerId: undefined, budget: 28000000 },
+  { id: 'CC-CS', code: 'CC-260', name: 'Customer Success', ownerId: undefined, budget: 30000000 },
+  { id: 'CC-IT', code: 'CC-270', name: 'IT & Security', ownerId: undefined, budget: 18000000 },
+  { id: 'CC-OPS', code: 'CC-280', name: 'Operations', ownerId: undefined, budget: 14000000 },
 ];
 
 export const employees: Employee[] = [];

@@ -17,7 +17,7 @@ import type {
   WorkflowDef,
 } from '../types';
 import { addDays, fullName, tenureYears, todayISO, uid } from '../lib/utils';
-import { DEMO_PIN, actorOf, hashPin, makeAudit, makeNotifications, makeSalt, accountForEmployee } from './helpers';
+import { actorOf, hashPin, makeAudit, makeNotifications, makeSalt, accountForEmployee } from './helpers';
 
 export interface AddEmployeeInput {
   firstName: string;
@@ -42,9 +42,9 @@ export interface AddEmployeeInput {
 }
 
 export interface PeopleSlice {
-  addEmployee: (input: AddEmployeeInput) => { ok: boolean; id?: string; message?: string };
+  addEmployee: (input: AddEmployeeInput) => Promise<{ ok: boolean; id?: string; message?: string; pin?: string }>;
   updateEmployee: (id: string, patch: Partial<Employee>) => void;
-  bulkAddEmployees: (rows: AddEmployeeInput[]) => number;
+  bulkAddEmployees: (rows: AddEmployeeInput[]) => Promise<number>;
   requestProfileUpdate: (employeeId: string, nonSensitive: Partial<Employee>, sensitive: Record<string, string>) => void;
   reviewProfileRequest: (id: string, decision: 'Approved' | 'Rejected') => void;
   uploadDocument: (input: { employeeId: string; name: string; category: DocumentFile['category']; fileName: string; sizeKb?: number; expiryDate?: string; confidential?: boolean }) => void;
@@ -78,7 +78,7 @@ export interface PeopleSlice {
   updateAccountRole: (accountId: string, role: Role) => void;
   unlockAccount: (accountId: string) => void;
   toggleAccountActive: (accountId: string) => void;
-  resetAccountPin: (accountId: string) => Promise<void>;
+  resetAccountPin: (accountId: string) => Promise<{ ok: boolean; pin?: string; message?: string }>;
 }
 
 function nextEmployeeId(employees: Employee[]) {
@@ -115,7 +115,7 @@ function addAudit(s: AppStore, action: Parameters<typeof makeAudit>[1], entity: 
 }
 
 export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (set, get) => ({
-  addEmployee: (input) => {
+  addEmployee: async (input) => {
     const state = get();
     const actor = actorOf(state);
     if (!['super_admin', 'hr_admin'].includes(actor.actorRole)) return { ok: false, message: 'Only HR Admin or Super Admin can add employees.' };
@@ -136,10 +136,15 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
       education: [], certifications: [], skills: input.skills || [], customFields: {}, avatarHue: (idx * 43 + 18) % 360, isManager: false,
     };
     let newAccount: UserAccount | null = null;
+    let oneTimePin: string | undefined;
     if (input.role && input.role !== 'none') {
+      oneTimePin = String(Math.floor(1000 + Math.random() * 9000));
+      const salt = makeSalt();
+      const pinHash = await hashPin(oneTimePin, salt);
       newAccount = {
         id: `USR-${String(state.accounts.length + 1).padStart(3, '0')}`, employeeId: id, role: input.role, loginId: base.email, failedAttempts: 0,
         mfaEnabled: input.role === 'hr_admin' || input.role === 'super_admin', active: true,
+        pinHash, pinSalt: salt,
         notificationPrefs: { email: true, push: true, inApp: true, digest: false },
       };
     }
@@ -148,8 +153,7 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
       accounts: newAccount ? [...s.accounts, newAccount] : s.accounts,
       auditLog: addAudit(s, 'create', 'Employee', `Added employee ${fullName(base)} (${id}) — ${base.designation}`, { entityId: id }),
     }));
-    if (newAccount) void get().ensureSecuritySeeded();
-    return { ok: true, id };
+    return { ok: true, id, pin: oneTimePin };
   },
 
   updateEmployee: (id, patch) => {
@@ -164,10 +168,10 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
     });
   },
 
-  bulkAddEmployees: (rows) => {
+  bulkAddEmployees: async (rows) => {
     let count = 0;
     for (const row of rows) {
-      const res = get().addEmployee(row);
+      const res = await get().addEmployee(row);
       if (res.ok) count++;
     }
     return count;
@@ -627,11 +631,19 @@ export const createPeopleSlice: StateCreator<AppStore, [], [], PeopleSlice> = (s
   },
 
   resetAccountPin: async (accountId) => {
+    const state = get();
+    const account = state.accounts.find((a) => a.id === accountId);
+    if (!account) return { ok: false, message: 'Account not found.' };
+    // Generate a one-time 4-digit PIN. The admin shares it with the user out of band;
+    // the user is forced to change it at next sign-in is not enforced here, so the
+    // audit log records that a reset happened.
+    const pin = String(Math.floor(1000 + Math.random() * 9000));
     const salt = makeSalt();
-    const pinHash = await hashPin(DEMO_PIN, salt);
+    const pinHash = await hashPin(pin, salt);
     set((s) => ({
       accounts: s.accounts.map((a) => (a.id === accountId ? { ...a, pinHash, pinSalt: salt, failedAttempts: 0, lockedUntil: undefined, recoveryLocked: false, recoveryTicketId: undefined } : a)),
-      auditLog: addAudit(s, 'security', 'UserAccount', `Reset PIN to the demo PIN for account ${accountId}`, { entityId: accountId }),
+      auditLog: addAudit(s, 'security', 'UserAccount', `Reset PIN for account ${accountId} (one-time PIN issued)`, { entityId: accountId }),
     }));
+    return { ok: true, pin };
   },
 });

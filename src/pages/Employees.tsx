@@ -108,7 +108,7 @@ export default function Employees() {
     setFormOpen(true);
   };
 
-  const saveForm = () => {
+  const saveForm = async () => {
     setFormError('');
     if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.designation.trim()) {
       setFormError('First name, last name, email and designation are required.');
@@ -133,7 +133,7 @@ export default function Employees() {
       setFormOpen(false);
       return;
     }
-    const res = addEmployee({
+    const res = await addEmployee({
       firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), phone: form.phone, gender: form.gender, dob: form.dob, departmentId: form.departmentId,
       designation: form.designation.trim(), locationId: form.locationId, managerId: form.managerId || null, employmentType: form.employmentType, workMode: form.workMode, joinDate: form.joinDate,
       ctcAnnual: Number(form.ctcAnnual), status: form.status, role: form.role, skills: form.skills.split(',').map((s) => s.trim()).filter(Boolean), shiftId: ['DEPT-CS', 'DEPT-OPS'].includes(form.departmentId) ? 'SHIFT-MORN' : 'SHIFT-GEN',
@@ -142,7 +142,8 @@ export default function Employees() {
       setFormError(res.message || 'Could not add employee.');
       return;
     }
-    toast(`Employee ${form.firstName} ${form.lastName} added (${res.id})${form.role !== 'none' ? ' with a login account' : ''}.`, 'success');
+    const pinNote = res.pin ? ` One-time login PIN: ${res.pin}. Share it securely; it will not be shown again.` : '';
+    toast(`Employee ${form.firstName} ${form.lastName} added (${res.id})${form.role !== 'none' ? ' with a login account.' : '.'}${pinNote}`, 'success');
     setFormOpen(false);
   };
 
@@ -219,11 +220,11 @@ export default function Employees() {
     }
   };
 
-  const confirmImport = () => {
+  const confirmImport = async () => {
     const valid = importRows.filter((r) => r.mapped && !r.errors.length).map((r) => r.mapped!);
     if (!valid.length) { toast('No valid rows to import.', 'error'); return; }
-    const count = bulkAddEmployees(valid);
-    toast(`${count} employee${count === 1 ? '' : 's'} imported successfully. Each got a login with demo PIN 1982.`, 'success');
+    const count = await bulkAddEmployees(valid);
+    toast(`${count} employee${count === 1 ? '' : 's'} imported successfully. Each got a login with a unique one-time PIN; use Reset PIN if a PIN is lost.`, 'success');
     setImportOpen(false);
     setImportRows([]);
   };

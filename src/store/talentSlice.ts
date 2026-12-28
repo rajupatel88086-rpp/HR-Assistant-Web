@@ -432,7 +432,7 @@ export const createTalentSlice: StateCreator<AppStore, [], [], TalentSlice> = (s
     const recruiterAcc = accountForEmployee(state, req.recruiterId);
     const notes = makeNotifications(state, [recruiterAcc?.id || '', account?.id || ''], {
       title: account ? 'Welcome to NovaOrbit — complete your pre-boarding' : `Employee record created for ${cand.name}`,
-      message: account ? `Your employee ID is ${empId}. Sign in with your email using demo PIN 1982, then complete onboarding tasks and e-sign documents in My Workspace.` : `${cand.name} was converted from offer ${offer.id}.`,
+      message: account ? `Your employee ID is ${empId}. Sign in with your email; an HR Admin will share your one-time PIN, then complete onboarding tasks and e-sign documents in My Workspace.` : `${cand.name} was converted from offer ${offer.id}.`,
       type: 'success', link: '/workspace',
     });
     const hiredAfter = state.candidates.filter((c) => c.requisitionId === req.id && c.stage === 'Hired').length + 1;

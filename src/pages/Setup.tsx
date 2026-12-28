@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAppStore } from '../store';
+import { isFirebaseConfigured } from '../lib/firebase';
 import { BrandMark } from '../components/layout';
 import { Button, Input } from '../components/ui';
 import { cn } from '../lib/utils';
@@ -7,6 +8,7 @@ import { cn } from '../lib/utils';
 export default function Setup() {
   const setupFirstAdmin = useAppStore((s) => s.setupFirstAdmin);
   const settings = useAppStore((s) => s.settings);
+  const useFirebase = isFirebaseConfigured();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -82,31 +84,31 @@ export default function Setup() {
               <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your company" className="h-11" />
             </div>
             <div>
-              <label className="field-label">4-digit PIN</label>
+              <label className="field-label">{useFirebase ? 'Password (min 6 characters)' : '4-digit PIN'}</label>
               <div className="relative">
                 <Input
                   type={showPin ? 'text' : 'password'}
-                  inputMode="numeric"
-                  maxLength={4}
+                  inputMode={useFirebase ? 'text' : 'numeric'}
+                  maxLength={useFirebase ? undefined : 4}
                   value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="••••"
+                  onChange={(e) => setPin(useFirebase ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder={useFirebase ? 'At least 6 characters' : '••••'}
                   className="h-11 pr-11 text-base tracking-[0.3em]"
                 />
-                <button type="button" onClick={() => setShowPin((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" aria-label={showPin ? 'Hide PIN' : 'Show PIN'}>
+                <button type="button" onClick={() => setShowPin((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700" aria-label={showPin ? 'Hide' : 'Show'}>
                   {showPin ? 'Hide' : 'Show'}
                 </button>
               </div>
             </div>
             <div>
-              <label className="field-label">Confirm PIN</label>
+              <label className="field-label">{useFirebase ? 'Confirm password' : 'Confirm PIN'}</label>
               <Input
                 type={showPin ? 'text' : 'password'}
-                inputMode="numeric"
-                maxLength={4}
+                inputMode={useFirebase ? 'text' : 'numeric'}
+                maxLength={useFirebase ? undefined : 4}
                 value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="••••"
+                onChange={(e) => setConfirmPin(useFirebase ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder={useFirebase ? 'Repeat password' : '••••'}
                 className="h-11 text-base tracking-[0.3em]"
               />
             </div>

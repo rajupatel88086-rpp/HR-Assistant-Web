@@ -2,8 +2,6 @@ import type { AppState, AuditEntry, Employee, NotificationItem, Role, UserAccoun
 import { fullName, uid } from '../lib/utils';
 
 export const STORE_KEY = 'novahr-store-v2';
-export const DEMO_PIN = '1982';
-
 function bytesToB64(bytes: Uint8Array) {
   let bin = '';
   bytes.forEach((b) => (bin += String.fromCharCode(b)));

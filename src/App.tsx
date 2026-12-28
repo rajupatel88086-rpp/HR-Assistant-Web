@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAppStore } from './store';
+import { isFirebaseConfigured } from './lib/firebase';
+import { startWorkspaceSync } from './lib/firebaseSync';
 import { canAccess } from './lib/permissions';
 import { AccessDenied, AppShell, LockScreen } from './components/layout';
 import { Toaster } from './components/ui';
@@ -46,6 +48,12 @@ function AppRoutes() {
     runAutomations();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured() || !session) return;
+    const stop = startWorkspaceSync();
+    return stop;
+  }, [session?.accountId]);
 
   useEffect(() => {
     if (!session) return;

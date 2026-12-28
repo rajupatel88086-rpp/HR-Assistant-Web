@@ -111,6 +111,7 @@ export interface UserAccount {
   employeeId: string;
   role: Role;
   loginId: string;
+  firebaseUid?: string;
   pinHash?: string;
   pinSalt?: string;
   failedAttempts: number;
